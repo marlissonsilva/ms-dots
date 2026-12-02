@@ -8,7 +8,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'")
 
     -- Polkit authentication agent (prefers hyprpolkitagent, falls back to KDE agent)
-    hl.exec_cmd("sh -c 'if [ -x /usr/lib/hyprpolkitagent ]; then /usr/lib/hyprpolkitagent; elif [ -x /usr/lib/polkit-kde-authentication-agent-1 ]; then /usr/lib/polkit-kde-authentication-agent-1; fi'")
+    hl.exec_cmd("sh -c 'if [ -f /usr/lib/hyprpolkitagent/hyprpolkitagent ]; then /usr/lib/hyprpolkitagent/hyprpolkitagent; elif [ -f /usr/lib/polkit-kde-authentication-agent-1 ]; then /usr/lib/polkit-kde-authentication-agent-1; fi'")
 
     -- Primary desktop shell (Quickshell)
     hl.exec_cmd("quickshell")

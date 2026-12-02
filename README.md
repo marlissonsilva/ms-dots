@@ -85,9 +85,14 @@ O script [install.sh](./install.sh) verifica o Arch Linux, **detecta automaticam
 # 1. Simular todas as ações sem alterar nenhum arquivo
 ./install.sh --dry-run
 
-# 2. Executar a instalação interativa
+# 2. Instalação completa (pacman + AUR + serviços + symlinks + SDDM + reload)
 ./install.sh
+
+# 3. Totalmente automático, sem nenhuma pergunta
+./install.sh --yes
 ```
+
+Pacotes do AUR usam o prefixo `aur:` em `packages.txt` (o `yay-bin` é instalado automaticamente se nenhum helper existir). Dentro de uma sessão Hyprland, o script recarrega Hyprland, Mako, Hyprpaper e Quickshell ao final.
 
 ### Dependências
 
