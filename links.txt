@@ -1,0 +1,6 @@
+# Pastas vinculadas em ~/.config/ pelo install.sh e scripts/sync-dots.sh
+# Uma pasta por linha (relativa à raiz deste repositório).
+hypr
+quickshell
+mako
+alacritty

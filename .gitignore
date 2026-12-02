@@ -1,0 +1,7 @@
+# Generated / machine-local symlinks and backups
+hypr/wallpaper.png
+*.bak
+*.log
+*.swp
+*~
+.DS_Store

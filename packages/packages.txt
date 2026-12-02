@@ -1,0 +1,53 @@
+# ==============================================================================
+# Arch Linux Dotfiles — Hyprland + Quickshell
+# Packages manifest (official repos & AUR clearly separated)
+# ==============================================================================
+
+# --- Core (Required - Official Arch Repos) ---
+hyprland
+quickshell
+qt6-base
+qt6-declarative
+qt6-svg
+qt6-wayland
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+hyprpolkitagent
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+networkmanager
+upower
+mako
+hyprpaper
+grim
+slurp
+wl-clipboard
+ttf-jetbrains-mono-nerd
+
+# --- Display Manager (Official Arch Repos) ---
+sddm
+
+# --- Preferred Applications (Official Repos) ---
+alacritty
+nautilus
+firefox
+
+# --- Preferred Applications (AUR) ---
+# google-chrome
+# visual-studio-code-bin
+
+# --- NVIDIA Wayland Support (auto-selected by install.sh when NVIDIA GPU is detected) ---
+# egl-wayland          # Wayland EGLStream / GBM platform library for NVIDIA
+# libva-nvidia-driver  # Hardware video decoding (VA-API) on NVIDIA
+
+# --- Optional Utilities (Official Repos) ---
+# nm-connection-editor # GUI de rede aberta ao clicar no módulo Network (fallback: nmtui)
+# playerctl            # Media keys (play/pause/next/prev)
+# brightnessctl        # Laptop screen brightness control
+# bluez                # Bluetooth stack (for future quick settings)
+# bluez-utils          # bluetoothctl
+# qt6ct                # Qt6 dark theme configuration
+# nwg-look             # GTK dark theme selector
+# papirus-icon-theme   # Consistent desktop application icons
