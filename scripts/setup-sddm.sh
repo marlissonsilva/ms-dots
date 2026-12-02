@@ -163,7 +163,7 @@ elif [[ -n "$CURRENT_DM" ]]; then
     fi
 else
     info "Nenhum display manager systemd habilitado no momento."
-    if ask_confirm "Deseja habilitar sddm.service para iniciar no boot?"; then
+    if $AUTO_YES || ask_confirm "Deseja habilitar sddm.service para iniciar no boot?"; then
         sudo systemctl enable sddm.service
         ok "sddm.service habilitado."
     else

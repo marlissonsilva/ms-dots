@@ -3,23 +3,30 @@ set -euo pipefail
 
 # ==============================================================================
 # ms-dots Installer — Arch Linux + Hyprland (0.57+ Lua) + Quickshell
-# Safe, interactive, symlink-based installer with GPU detection & backups.
+# Um único comando: instala pacotes (pacman + AUR), aplica symlinks com backup,
+# habilita serviços, configura SDDM e recarrega o ambiente quando possível.
 # ==============================================================================
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
 BACKUP_DIR="$HOME/.config-backup-$(date +%Y%m%d-%H%M%S)"
 DRY_RUN=false
+ASSUME_YES=false
 
 for arg in "$@"; do
     case "$arg" in
         --dry-run) DRY_RUN=true ;;
+        -y|--yes)  ASSUME_YES=true ;;
         -h|--help)
             cat <<EOF
-Uso: ./install.sh [--dry-run]
+Uso: ./install.sh [--yes] [--dry-run]
+
+Instala tudo (pacotes oficiais, AUR, symlinks, serviços, SDDM) e recarrega
+Hyprland/Quickshell se estiver numa sessão Hyprland.
 
 Opções:
-  --dry-run   Mostra todas as ações planejadas sem instalar pacotes nem alterar arquivos.
+  -y, --yes   Não pergunta nada (modo totalmente automático).
+  --dry-run   Mostra as ações sem instalar nem alterar nada.
   -h, --help  Exibe esta ajuda.
 EOF
             exit 0
@@ -36,41 +43,49 @@ ok()    { printf '\033[1;32m[ok]\033[0m   %s\n' "$1"; }
 warn()  { printf '\033[1;33m[warn]\033[0m %s\n' "$1"; }
 error() { printf '\033[1;31m[erro]\033[0m %s\n' "$1" >&2; }
 
-ask_confirm() {
-    local prompt="$1"
-    local reply
-    read -r -p "$prompt [s/N]: " reply
-    [[ "$reply" =~ ^[sSyY]$ ]]
+# run: executa o comando, ou apenas mostra no dry-run
+run() {
+    if $DRY_RUN; then
+        info "[dry-run] $*"
+    else
+        "$@"
+    fi
 }
 
-# 1. Segurança básica e verificação do Arch Linux
+# 1. Verificações básicas
 if [[ "${EUID}" -eq 0 ]]; then
-    error "Não execute este script como root. Ele solicitará sudo apenas quando necessário."
+    error "Não execute como root. O script usa sudo apenas quando necessário."
     exit 1
 fi
 
 if [[ ! -f /etc/os-release ]]; then
-    error "Não foi possível identificar o sistema operacional (/etc/os-release ausente)."
+    error "/etc/os-release ausente: sistema não identificado."
     exit 1
 fi
-
 # shellcheck disable=SC1091
 source /etc/os-release
 if [[ "${ID:-}" != "arch" && "${ID_LIKE:-}" != *"arch"* ]]; then
-    error "Este instalador foi projetado para Arch Linux (detectado: ${PRETTY_NAME:-desconhecido})."
+    error "Instalador feito para Arch Linux (detectado: ${PRETTY_NAME:-desconhecido})."
     exit 1
 fi
+ok "Sistema compatível: ${PRETTY_NAME:-Arch Linux}"
+$DRY_RUN && warn "Modo --dry-run: nenhuma alteração será aplicada."
 
-ok "Sistema compatível detectado: ${PRETTY_NAME:-Arch Linux}"
-if $DRY_RUN; then
-    warn "Modo --dry-run ativado: nenhuma alteração será aplicada."
+if ! $DRY_RUN; then
+    if ! $ASSUME_YES; then
+        echo
+        read -r -p "Instalar pacotes, aplicar configs em ~/.config (com backup) e configurar o sistema? [S/n]: " reply
+        if [[ "$reply" =~ ^[nN]$ ]]; then
+            warn "Cancelado. Nada foi alterado."
+            exit 0
+        fi
+    fi
+    info "Solicitando sudo (uma vez)..."
+    sudo -v
 fi
 
-# 2. Detecção automática de GPU (PCI vendor IDs via sysfs DRM, sem dependências extras)
-HAS_NVIDIA=false
-HAS_AMD=false
-HAS_INTEL=false
-
+# 2. Detecção de GPU
+HAS_NVIDIA=false; HAS_AMD=false; HAS_INTEL=false
 for vendor_file in /sys/class/drm/card*/device/vendor; do
     [[ -r "$vendor_file" ]] || continue
     case "$(cat "$vendor_file" 2>/dev/null)" in
@@ -81,246 +96,200 @@ for vendor_file in /sys/class/drm/card*/device/vendor; do
 done
 
 GPU_PROFILE="auto"
-if $HAS_NVIDIA && ($HAS_AMD || $HAS_INTEL); then
-    GPU_PROFILE="hybrid-nvidia"
-elif $HAS_NVIDIA; then
-    GPU_PROFILE="nvidia"
-elif $HAS_AMD; then
-    GPU_PROFILE="amd"
-elif $HAS_INTEL; then
-    GPU_PROFILE="intel"
+if $HAS_NVIDIA && ($HAS_AMD || $HAS_INTEL); then GPU_PROFILE="hybrid-nvidia"
+elif $HAS_NVIDIA; then GPU_PROFILE="nvidia"
+elif $HAS_AMD;    then GPU_PROFILE="amd"
+elif $HAS_INTEL;  then GPU_PROFILE="intel"
 fi
+ok "Perfil GPU: $GPU_PROFILE"
 
-echo
-info "Detecção de GPU:"
-if command -v lspci >/dev/null 2>&1; then
-    lspci | grep -iE 'vga|3d|display' | sed 's/^/  - /' || true
-fi
-ok "Perfil GPU selecionado: $GPU_PROFILE"
-
-# Verificações específicas para NVIDIA (sem alterar bootloader/modprobe sem autorização)
-NVIDIA_EXTRA_PKGS=()
-if [[ "$GPU_PROFILE" == "nvidia" || "$GPU_PROFILE" == "hybrid-nvidia" ]]; then
-    NVIDIA_EXTRA_PKGS=("egl-wayland" "libva-nvidia-driver")
-
-    if ! pacman -Qq 2>/dev/null | grep -qE '^nvidia(-open|-580xx|-550xx)?(-dkms|-lts|-zen)?$'; then
-        warn "Nenhum pacote de driver NVIDIA padrão detectado via pacman (verifique nvidia-open / nvidia-open-dkms)."
-    else
-        ok "Driver NVIDIA detectado via pacman."
-    fi
-
-    if [[ -r /sys/module/nvidia_drm/parameters/modeset ]]; then
-        modeset_val="$(cat /sys/module/nvidia_drm/parameters/modeset)"
-        if [[ "$modeset_val" == "Y" || "$modeset_val" == "1" ]]; then
-            ok "nvidia_drm.modeset=1 ativo."
-        else
-            warn "nvidia_drm.modeset não está ativo ($modeset_val). Recomendado para Hyprland:"
-            echo "  Crie /etc/modprobe.d/nvidia.conf com: options nvidia_drm modeset=1 fbdev=1"
-            echo "  e execute: sudo mkinitcpio -P"
-        fi
-    else
-        warn "Módulo nvidia_drm não carregado no momento. Garanta 'options nvidia_drm modeset=1 fbdev=1' em /etc/modprobe.d/nvidia.conf."
-    fi
-
-    if [[ -r /sys/module/nvidia_drm/parameters/fbdev ]]; then
-        fbdev_val="$(cat /sys/module/nvidia_drm/parameters/fbdev)"
-        if [[ "$fbdev_val" == "Y" || "$fbdev_val" == "1" ]]; then
-            ok "nvidia_drm.fbdev=1 ativo."
-        else
-            info "Dica NVIDIA: ativar nvidia_drm.fbdev=1 melhora estabilidade de VT/Wayland."
-        fi
-    fi
-fi
-
-# 3. Leitura de dependências oficiais a partir de packages/packages.txt
+# 3. Leitura do manifesto de pacotes
 PKG_FILE="$REPO_DIR/packages/packages.txt"
-if [[ ! -f "$PKG_FILE" ]]; then
-    error "Manifesto de pacotes não encontrado: $PKG_FILE"
-    exit 1
-fi
+[[ -f "$PKG_FILE" ]] || { error "Manifesto ausente: $PKG_FILE"; exit 1; }
 
-REQUIRED_PKGS=()
+OFFICIAL_PKGS=()
+AUR_PKGS=()
 while IFS= read -r line; do
     line="${line%%#*}"
     line="$(echo "$line" | xargs)"
     [[ -z "$line" ]] && continue
-    REQUIRED_PKGS+=("$line")
+    if [[ "$line" == aur:* ]]; then
+        AUR_PKGS+=("${line#aur:}")
+    else
+        OFFICIAL_PKGS+=("$line")
+    fi
 done < "$PKG_FILE"
 
-if [[ "${#NVIDIA_EXTRA_PKGS[@]}" -gt 0 ]]; then
-    REQUIRED_PKGS+=("${NVIDIA_EXTRA_PKGS[@]}")
+if [[ "$GPU_PROFILE" == "nvidia" || "$GPU_PROFILE" == "hybrid-nvidia" ]]; then
+    OFFICIAL_PKGS+=("egl-wayland" "libva-nvidia-driver")
+    if ! pacman -Qq 2>/dev/null | grep -qE '^nvidia(-open|-580xx|-550xx)?(-dkms|-lts|-zen)?$'; then
+        warn "Driver NVIDIA não detectado (instale nvidia-open ou nvidia-open-dkms)."
+    fi
+    if [[ -r /sys/module/nvidia_drm/parameters/modeset ]]; then
+        case "$(cat /sys/module/nvidia_drm/parameters/modeset)" in
+            Y|1) ;;
+            *) warn "nvidia_drm.modeset inativo: crie /etc/modprobe.d/nvidia.conf com 'options nvidia_drm modeset=1 fbdev=1' e rode 'sudo mkinitcpio -P'." ;;
+        esac
+    else
+        warn "nvidia_drm não carregado: garanta 'options nvidia_drm modeset=1 fbdev=1' em /etc/modprobe.d/nvidia.conf."
+    fi
 fi
 
-MISSING_PKGS=()
-for pkg in "${REQUIRED_PKGS[@]}"; do
-    if ! pacman -Q "$pkg" >/dev/null 2>&1; then
-        MISSING_PKGS+=("$pkg")
-    fi
+# 4. Pacotes oficiais (instala só os ausentes; --noconfirm não pergunta)
+echo
+info "Pacotes oficiais..."
+MISSING=()
+for pkg in "${OFFICIAL_PKGS[@]}"; do
+    pacman -Q "$pkg" >/dev/null 2>&1 || MISSING+=("$pkg")
+done
+if [[ "${#MISSING[@]}" -eq 0 ]]; then
+    ok "Todos os pacotes oficiais já instalados."
+else
+    info "Instalando: ${MISSING[*]}"
+    run sudo pacman -Syu --needed --noconfirm "${MISSING[@]}"
+fi
+
+# 5. AUR (instala yay se não houver helper)
+echo
+info "Pacotes AUR..."
+AUR_HELPER=""
+for h in yay paru; do
+    command -v "$h" >/dev/null 2>&1 && { AUR_HELPER="$h"; break; }
 done
 
-echo
-info "Verificação de dependências (repositórios oficiais do Arch):"
-if [[ "${#MISSING_PKGS[@]}" -eq 0 ]]; then
-    ok "Todos os ${#REQUIRED_PKGS[@]} pacotes oficiais listados já estão instalados."
+AUR_MISSING=()
+for pkg in "${AUR_PKGS[@]}"; do
+    pacman -Q "$pkg" >/dev/null 2>&1 || AUR_MISSING+=("$pkg")
+done
+
+if [[ "${#AUR_MISSING[@]}" -eq 0 ]]; then
+    ok "Todos os pacotes AUR já instalados."
 else
-    warn "Pacotes ausentes (${#MISSING_PKGS[@]}):"
-    printf '  - %s\n' "${MISSING_PKGS[@]}"
-    echo
-    if $DRY_RUN; then
-        info "[dry-run] Executaria: sudo pacman -S --needed ${MISSING_PKGS[*]}"
-    elif ask_confirm "Deseja instalar os pacotes ausentes agora via pacman?"; then
-        sudo pacman -S --needed "${MISSING_PKGS[@]}"
-        ok "Dependências oficiais instaladas."
-    else
-        warn "Instalação de pacotes pulada pelo usuário."
+    if [[ -z "$AUR_HELPER" ]]; then
+        info "Nenhum AUR helper encontrado; instalando yay-bin..."
+        if $DRY_RUN; then
+            info "[dry-run] git clone https://aur.archlinux.org/yay-bin.git && makepkg -si"
+        else
+            sudo pacman -S --needed --noconfirm git base-devel
+            tmp_dir="$(mktemp -d)"
+            git clone --depth 1 https://aur.archlinux.org/yay-bin.git "$tmp_dir/yay-bin"
+            (cd "$tmp_dir/yay-bin" && makepkg -si --noconfirm)
+            rm -rf "$tmp_dir"
+        fi
+        AUR_HELPER="yay"
     fi
+    info "Instalando via $AUR_HELPER: ${AUR_MISSING[*]}"
+    # Falha em um pacote AUR não deve abortar o restante da instalação
+    run "$AUR_HELPER" -S --needed --noconfirm "${AUR_MISSING[@]}" \
+        || warn "Falha ao instalar algum pacote AUR; tente depois: $AUR_HELPER -S ${AUR_MISSING[*]}"
 fi
 
-# Informa pacotes AUR preferidos (sem instalar automaticamente)
+# 6. Serviços
 echo
-info "Aplicativos AUR opcionais/preferidos (instale com seu AUR helper, se desejar):"
-echo "  yay -S google-chrome visual-studio-code-bin"
+info "Serviços..."
+for svc in NetworkManager.service bluetooth.service upower.service; do
+    if systemctl list-unit-files "$svc" >/dev/null 2>&1 && systemctl cat "$svc" >/dev/null 2>&1; then
+        run sudo systemctl enable --now "$svc" || warn "Não foi possível habilitar $svc"
+    fi
+done
+run systemctl --user enable --now pipewire.socket pipewire-pulse.socket wireplumber.service \
+    || warn "Não foi possível habilitar os serviços de áudio do usuário (sem sessão systemd de usuário?)."
 
-# 4. Criação de diretórios necessários
+# 7. Diretórios, perfil GPU e symlinks
 echo
-info "Diretórios que serão garantidos:"
-echo "  - $CONFIG_DIR"
-echo "  - $HOME/Pictures/Screenshots"
-if ! $DRY_RUN; then
-    mkdir -p "$CONFIG_DIR" "$HOME/Pictures/Screenshots"
-fi
+run mkdir -p "$CONFIG_DIR" "$HOME/Pictures/Screenshots"
 
-# 5. Configuração do perfil de GPU e mapeamento de symlinks (lido de links.txt)
 LINKS_FILE="$REPO_DIR/links.txt"
-if [[ ! -f "$LINKS_FILE" ]]; then
-    error "Manifesto de links não encontrado: $LINKS_FILE"
-    exit 1
+[[ -f "$LINKS_FILE" ]] || { error "Manifesto ausente: $LINKS_FILE"; exit 1; }
+
+if $DRY_RUN; then
+    info "[dry-run] Definiria gpu_profile=\"$GPU_PROFILE\" em hypr/modules/gpu.lua"
+else
+    sed -i -E "s|^local gpu_profile = \".*\"|local gpu_profile = \"$GPU_PROFILE\"|" \
+        "$REPO_DIR/hypr/modules/gpu.lua"
+    ok "Perfil GPU aplicado em hypr/modules/gpu.lua"
 fi
 
-LINKS=()
+CREATED_BACKUP=false
 while IFS= read -r name; do
     name="${name%%#*}"
     name="$(echo "$name" | xargs)"
     [[ -z "$name" ]] && continue
-    LINKS+=("$REPO_DIR/$name:$CONFIG_DIR/$name")
-done < "$LINKS_FILE"
-
-echo
-info "Perfil GPU em hypr/modules/gpu.lua:"
-echo "  local gpu_profile = \"$GPU_PROFILE\""
-
-echo
-info "Vínculos (symlinks) planejados:"
-for pair in "${LINKS[@]}"; do
-    src="${pair%%:*}"
-    dst="${pair#*:}"
-    echo "  $dst -> $src"
-done
-echo "  $REPO_DIR/hypr/wallpaper.png -> $REPO_DIR/assets/backgrounds/dark-cat-rosewater.png"
-
-if $DRY_RUN; then
-    echo
-    for pair in "${LINKS[@]}"; do
-        dst="${pair#*:}"
-        if [[ -e "$dst" && ! -L "$dst" ]]; then
-            info "[dry-run] Faria backup de $dst em $BACKUP_DIR/"
-        elif [[ -L "$dst" ]]; then
-            info "[dry-run] Atualizaria symlink existente: $dst"
-        fi
-    done
-    if [[ -x "$REPO_DIR/scripts/setup-sddm.sh" ]]; then
-        echo
-        "$REPO_DIR/scripts/setup-sddm.sh" --dry-run
-    fi
-    echo
-    ok "Dry-run finalizado com sucesso. Nenhuma alteração foi feita."
-    exit 0
-fi
-
-echo
-if ! ask_confirm "Deseja configurar o perfil GPU ($GPU_PROFILE), criar backups e aplicar os symlinks?"; then
-    warn "Operação cancelada pelo usuário. Nenhuma configuração foi alterada."
-    exit 0
-fi
-
-# Aplica o perfil GPU detectado no módulo dedicado do Hyprland
-sed -i -E "s|^local gpu_profile = \".*\"|local gpu_profile = \"$GPU_PROFILE\"|" \
-    "$REPO_DIR/hypr/modules/gpu.lua"
-ok "Perfil GPU aplicado em hypr/modules/gpu.lua: $GPU_PROFILE"
-
-CREATED_BACKUP=false
-for pair in "${LINKS[@]}"; do
-    src="${pair%%:*}"
-    dst="${pair#*:}"
+    src="$REPO_DIR/$name"
+    dst="$CONFIG_DIR/$name"
 
     if [[ -e "$dst" || -L "$dst" ]]; then
-        current_target="$(readlink -f "$dst" 2>/dev/null || true)"
-        expected_target="$(readlink -f "$src")"
-        if [[ "$current_target" == "$expected_target" ]]; then
+        if [[ "$(readlink -f "$dst" 2>/dev/null || true)" == "$(readlink -f "$src")" ]]; then
             ok "Já vinculado: $dst"
             continue
         fi
-
-        mkdir -p "$BACKUP_DIR"
-        mv "$dst" "$BACKUP_DIR/$(basename "$dst")"
-        CREATED_BACKUP=true
-        warn "Backup criado: $BACKUP_DIR/$(basename "$dst")"
+        if $DRY_RUN; then
+            info "[dry-run] Backup de $dst em $BACKUP_DIR/"
+        else
+            mkdir -p "$BACKUP_DIR"
+            mv "$dst" "$BACKUP_DIR/$name"
+            CREATED_BACKUP=true
+            warn "Backup: $BACKUP_DIR/$name"
+        fi
     fi
+    run ln -s "$src" "$dst"
+    $DRY_RUN || ok "Symlink: $dst -> $src"
+done < "$LINKS_FILE"
 
-    ln -s "$src" "$dst"
-    ok "Symlink criado: $dst -> $src"
-done
+run ln -sfn "$REPO_DIR/assets/backgrounds/dark-cat-rosewater.png" "$REPO_DIR/hypr/wallpaper.png"
+$CREATED_BACKUP && info "Configs anteriores preservadas em: $BACKUP_DIR"
 
-# Wallpaper padrão dark
-ln -sfn "$REPO_DIR/assets/backgrounds/dark-cat-rosewater.png" "$REPO_DIR/hypr/wallpaper.png"
-ok "Wallpaper padrão vinculado: hypr/wallpaper.png"
-
-if $CREATED_BACKUP; then
-    echo
-    info "Seus arquivos anteriores foram preservados em: $BACKUP_DIR"
-fi
-
-# 6. Configuração do SDDM em modo dark (dark-arch-sddm com logo do Arch)
-if [[ -x "$REPO_DIR/scripts/setup-sddm.sh" ]]; then
-    echo
-    if ask_confirm "Deseja configurar o SDDM em modo dark (dark-arch-sddm com logo do Arch)?"; then
-        "$REPO_DIR/scripts/setup-sddm.sh" --yes
-    else
-        info "Configuração do SDDM pulada. Para aplicar depois: ./scripts/setup-sddm.sh"
-    fi
-fi
-
-# 7. Validação final
+# 8. SDDM
 echo
-if command -v Hyprland >/dev/null 2>&1; then
-    info "Validando configuração do Hyprland..."
-    if Hyprland --verify-config -c "$CONFIG_DIR/hypr/hyprland.lua" >/dev/null 2>&1; then
-        ok "Hyprland config ok!"
+if [[ -x "$REPO_DIR/scripts/setup-sddm.sh" ]]; then
+    if $DRY_RUN; then
+        "$REPO_DIR/scripts/setup-sddm.sh" --dry-run
     else
-        warn "Hyprland reportou avisos/erros. Execute: Hyprland --verify-config -c $CONFIG_DIR/hypr/hyprland.lua"
+        "$REPO_DIR/scripts/setup-sddm.sh" --yes
     fi
 fi
 
-# 8. Instruções de inicialização
+# 9. Validação
+echo
+if command -v Hyprland >/dev/null 2>&1 && ! $DRY_RUN; then
+    if Hyprland --verify-config -c "$CONFIG_DIR/hypr/hyprland.lua" >/dev/null 2>&1; then
+        ok "Config do Hyprland válida."
+    else
+        warn "Hyprland reportou avisos. Veja: Hyprland --verify-config -c $CONFIG_DIR/hypr/hyprland.lua"
+    fi
+fi
+
+# 10. Recarregar ambiente (somente dentro de uma sessão Hyprland)
+if $DRY_RUN; then
+    info "[dry-run] Recarregaria Hyprland, Quickshell, Mako e Hyprpaper se estivesse em sessão Hyprland."
+    ok "Dry-run finalizado. Nada foi alterado."
+    exit 0
+fi
+
+if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && command -v hyprctl >/dev/null 2>&1; then
+    info "Sessão Hyprland detectada: recarregando..."
+    hyprctl reload >/dev/null 2>&1 && ok "Hyprland recarregado." || warn "hyprctl reload falhou."
+    command -v makoctl >/dev/null 2>&1 && { makoctl reload >/dev/null 2>&1 || true; }
+    pkill -x hyprpaper 2>/dev/null || true
+    command -v hyprpaper >/dev/null 2>&1 && setsid hyprpaper >/dev/null 2>&1 &
+    pkill -x quickshell 2>/dev/null || true
+    sleep 0.5
+    if command -v quickshell >/dev/null 2>&1; then
+        setsid quickshell -d >/dev/null 2>&1 || setsid quickshell >/dev/null 2>&1 &
+        ok "Quickshell reiniciado."
+    fi
+    REBOOT_HINT="Ambiente recarregado nesta sessão."
+else
+    REBOOT_HINT="Faça logout/reinicie e escolha \"Hyprland\" no SDDM (ou rode: start-hyprland no TTY)."
+fi
+
 cat <<EOF
 
 ================================================================================
 Instalação concluída! (Perfil GPU: $GPU_PROFILE)
+$REBOOT_HINT
 
-Como iniciar / aplicar o ambiente:
-  1. Em uma nova sessão TTY ou display manager (SDDM dark), selecione "Hyprland" (ou execute: start-hyprland).
-  2. Se já estiver no Hyprland, recarregue a configuração com:
-       hyprctl reload
-     e inicie o Quickshell com:
-       pkill -x quickshell; quickshell &
-
-Trocar tema dark (Hyprland + Quickshell + Mako + Alacritty):
-  ./scripts/set-theme.sh catppuccin-mocha
-  ./scripts/set-theme.sh tokyo-night
-  ./scripts/set-theme.sh nord
-
-SDDM Dark Theme (dark-arch-sddm + logo Arch):
-  ./scripts/setup-sddm.sh --test   # Pré-visualizar tela de login
-  ./scripts/setup-sddm.sh          # Instalar / reaplicar no sistema
+Trocar tema:  ./scripts/set-theme.sh [catppuccin-mocha|tokyo-night|nord]
+SDDM preview: ./scripts/setup-sddm.sh --test
 ================================================================================
 EOF
