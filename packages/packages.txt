@@ -1,5 +1,5 @@
 # ==============================================================================
-# Arch Linux Dotfiles — Hyprland + Quickshell
+# ms-dots — Arch Linux + Hyprland + Quickshell
 # Packages manifest (official repos & AUR clearly separated)
 # ==============================================================================
 

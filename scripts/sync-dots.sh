@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ==============================================================================
-# Dotfiles Sync Helper — adicionar novas configs e salvar atualizações via Git
+# ms-dots Sync Helper — adicionar novas configs e salvar atualizações via Git
 # Uso:
 #   ./scripts/sync-dots.sh status
 #   ./scripts/sync-dots.sh add <nome-em-~/.config>
@@ -109,7 +109,7 @@ cmd_add() {
 }
 
 cmd_save() {
-    local msg="${1:-chore(dotfiles): atualizar configurações $(date +%Y-%m-%d\ %H:%M)}"
+    local msg="${1:-chore(ms-dots): atualizar configurações $(date +%Y-%m-%d\ %H:%M)}"
 
     if ! git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
         error "Este diretório ainda não é um repositório Git. Execute primeiro: git init"

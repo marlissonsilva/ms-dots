@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ==============================================================================
-# SDDM Dark Theme Installer — dark-arch-sddm (Arch Linux logo, Qt6-ready)
+# ms-dots — SDDM Dark Theme Installer (dark-arch-sddm, Arch Linux logo, Qt6)
 # Based on: https://github.com/simonesestito/dark-arch-sddm
 # ==============================================================================
 

@@ -1,4 +1,4 @@
-# Dotfiles Arch Linux — Hyprland + Quickshell
+# ms-dots — Arch Linux (Hyprland + Quickshell)
 
 Ambiente desktop pessoal para **Arch Linux**, construído sobre **Hyprland (`0.57+` Lua)** e **Quickshell (`0.3+` QML)**, priorizando funcionalidade, estabilidade, baixo consumo de recursos, modo dark consistente e arquitetura modular fácil de expandir.
 
@@ -7,7 +7,7 @@ Ambiente desktop pessoal para **Arch Linux**, construído sobre **Hyprland (`0.5
 ## Arquitetura do Projeto
 
 ```text
-.
+ms-dots/
 ├── install.sh                    # Instalador interativo e seguro (backup + symlinks)
 ├── links.txt                     # Manifesto das pastas vinculadas em ~/.config/
 ├── packages/
@@ -79,7 +79,7 @@ Ambiente desktop pessoal para **Arch Linux**, construído sobre **Hyprland (`0.5
 
 ## Instalação
 
-O script [install.sh](file:///home/mcs/dev/simple-hyprland-master/install.sh) verifica o Arch Linux, **detecta automaticamente a GPU** (NVIDIA dedicada, híbrida, AMD ou Intel), valida pré-requisitos NVIDIA (`nvidia_drm.modeset=1`, `fbdev=1`, `egl-wayland` e `libva-nvidia-driver`), configura [hypr/modules/gpu.lua](file:///home/mcs/dev/simple-hyprland-master/hypr/modules/gpu.lua), identifica pacotes ausentes, pede confirmação antes de instalar, cria **backup automático com timestamp** e aplica **symlinks** em `~/.config/`.
+O script [install.sh](./install.sh) verifica o Arch Linux, **detecta automaticamente a GPU** (NVIDIA dedicada, híbrida, AMD ou Intel), valida pré-requisitos NVIDIA (`nvidia_drm.modeset=1`, `fbdev=1`, `egl-wayland` e `libva-nvidia-driver`), configura [hypr/modules/gpu.lua](./hypr/modules/gpu.lua), identifica pacotes ausentes, pede confirmação antes de instalar, cria **backup automático com timestamp** e aplica **symlinks** em `~/.config/`.
 
 ```bash
 # 1. Simular todas as ações sem alterar nenhum arquivo
@@ -91,7 +91,7 @@ O script [install.sh](file:///home/mcs/dev/simple-hyprland-master/install.sh) ve
 
 ### Dependências
 
-As dependências estão documentadas em [packages/packages.txt](file:///home/mcs/dev/simple-hyprland-master/packages/packages.txt):
+As dependências estão documentadas em [packages/packages.txt](./packages/packages.txt):
 - **Core obrigatório (Arch oficial):** `hyprland`, `quickshell`, `qt6-*`, `sddm`, `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk`, `hyprpolkitagent`, `pipewire`, `pipewire-pulse`, `pipewire-alsa`, `wireplumber`, `networkmanager`, `upower`, `mako`, `hyprpaper`, `grim`, `slurp`, `wl-clipboard`, `ttf-jetbrains-mono-nerd`.
 - **Apps preferidos:** `alacritty`, `nautilus`, `firefox` (repositório oficial) e `google-chrome`, `visual-studio-code-bin` (AUR).
 - **Opcionais:** `nm-connection-editor` (interface gráfica ao clicar no indicador de rede; sem ele, abre `nmtui` no `alacritty`), `playerctl`, `brightnessctl`, `bluez`, `qt6ct`, `nwg-look`, `papirus-icon-theme`.
@@ -132,13 +132,13 @@ O repositório inclui o tema [dark-arch-sddm](https://github.com/simonesestito/d
 ./scripts/setup-sddm.sh
 ```
 
-> O [install.sh](file:///home/mcs/dev/simple-hyprland-master/install.sh) também oferece essa etapa automaticamente durante a instalação principal. Se outro display manager (ex.: `greetd`) estiver habilitado, o script avisa e só troca para `sddm.service` mediante confirmação explícita.
+> O [install.sh](./install.sh) também oferece essa etapa automaticamente durante a instalação principal. Se outro display manager (ex.: `greetd`) estiver habilitado, o script avisa e só troca para `sddm.service` mediante confirmação explícita.
 
 ---
 
 ## Atalhos de Teclado e Interações
 
-### Hyprland ([keybindings.lua](file:///home/mcs/dev/simple-hyprland-master/hypr/modules/keybindings.lua))
+### Hyprland ([keybindings.lua](./hypr/modules/keybindings.lua))
 | Atalho | Ação |
 |---|---|
 | `Super + A` / `Super + Space` | Abrir / fechar gaveta de aplicativos (Quickshell) |
@@ -186,9 +186,9 @@ qs ipc call shell setTheme tokyo-night
 ```
 
 Para adicionar um novo tema dark:
-1. Adicione a entrada de cores em [quickshell/config/Colors.qml](file:///home/mcs/dev/simple-hyprland-master/quickshell/config/Colors.qml) (`palettes`).
-2. Crie `hypr/themes/<nome>.lua` seguindo o padrão de [catppuccin-mocha.lua](file:///home/mcs/dev/simple-hyprland-master/hypr/themes/catppuccin-mocha.lua).
-3. Opcionalmente, adicione o `case` correspondente em [scripts/set-theme.sh](file:///home/mcs/dev/simple-hyprland-master/scripts/set-theme.sh).
+1. Adicione a entrada de cores em [quickshell/config/Colors.qml](./quickshell/config/Colors.qml) (`palettes`).
+2. Crie `hypr/themes/<nome>.lua` seguindo o padrão de [catppuccin-mocha.lua](./hypr/themes/catppuccin-mocha.lua).
+3. Opcionalmente, adicione o `case` correspondente em [scripts/set-theme.sh](./scripts/set-theme.sh).
 
 ---
 
@@ -196,7 +196,7 @@ Para adicionar um novo tema dark:
 
 Como o `install.sh` utiliza **symlinks**, qualquer edição em `~/.config/hypr`, `~/.config/quickshell`, `~/.config/mako` ou `~/.config/alacritty` já atualiza este repositório instantaneamente.
 
-Para facilitar o dia a dia, utilize [scripts/sync-dots.sh](file:///home/mcs/dev/simple-hyprland-master/scripts/sync-dots.sh):
+Para facilitar o dia a dia, utilize [scripts/sync-dots.sh](./scripts/sync-dots.sh):
 
 ```bash
 # Ver status dos symlinks gerenciados e alterações pendentes no Git
@@ -218,13 +218,13 @@ Para facilitar o dia a dia, utilize [scripts/sync-dots.sh](file:///home/mcs/dev/
 A arquitetura foi estruturada para crescer sem refatoração:
 
 1. **Novo indicador na Top Bar** (ex.: Bluetooth, Brilho, Teclado):
-   - Crie `quickshell/modules/bar/MeuIndicador.qml` usando [BarPill.qml](file:///home/mcs/dev/simple-hyprland-master/quickshell/components/BarPill.qml) e os singletons `Colors`, `Theme` e `Settings`.
-   - Adicione uma flag `showMeuIndicador` em [Settings.qml](file:///home/mcs/dev/simple-hyprland-master/quickshell/config/Settings.qml).
-   - Inclua o componente em [Bar.qml](file:///home/mcs/dev/simple-hyprland-master/quickshell/modules/bar/Bar.qml).
+   - Crie `quickshell/modules/bar/MeuIndicador.qml` usando [BarPill.qml](./quickshell/components/BarPill.qml) e os singletons `Colors`, `Theme` e `Settings`.
+   - Adicione uma flag `showMeuIndicador` em [Settings.qml](./quickshell/config/Settings.qml).
+   - Inclua o componente em [Bar.qml](./quickshell/modules/bar/Bar.qml).
 2. **Novo painel ou popup** (ex.: Quick Settings, Calendário, Menu de Energia, Central de Notificações):
    - Crie uma nova pasta `quickshell/modules/<nome>/` com `Scope` + `LazyLoader` (para custo zero em repouso).
-   - Registre o componente em [shell.qml](file:///home/mcs/dev/simple-hyprland-master/quickshell/shell.qml) e exponha um `IpcHandler` dedicado (ex.: `target: "powermenu"`).
-   - Vincule o atalho em [hypr/modules/keybindings.lua](file:///home/mcs/dev/simple-hyprland-master/hypr/modules/keybindings.lua) chamando `qs ipc call <target> toggle`.
+   - Registre o componente em [shell.qml](./quickshell/shell.qml) e exponha um `IpcHandler` dedicado (ex.: `target: "powermenu"`).
+   - Vincule o atalho em [hypr/modules/keybindings.lua](./hypr/modules/keybindings.lua) chamando `qs ipc call <target> toggle`.
 3. **Novo serviço compartilhado** (ex.: `BluetoothService`, `MprisService`, `BrightnessService`):
-   - Crie um `pragma Singleton` baseado em `Singleton` (`import Quickshell`) em `quickshell/services/` e registre-o em [quickshell/services/qmldir](file:///home/mcs/dev/simple-hyprland-master/quickshell/services/qmldir).
+   - Crie um `pragma Singleton` baseado em `Singleton` (`import Quickshell`) em `quickshell/services/` e registre-o em [quickshell/services/qmldir](./quickshell/services/qmldir).
    - O Quickshell `0.3.2` já inclui módulos nativos prontos para uso: `Quickshell.Bluetooth`, `Quickshell.Services.Mpris`, `Quickshell.Services.SystemTray` e `Quickshell.Services.Notifications`.

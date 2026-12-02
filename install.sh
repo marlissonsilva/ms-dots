@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ==============================================================================
-# Dotfiles Installer — Arch Linux + Hyprland (0.57+ Lua) + Quickshell
+# ms-dots Installer — Arch Linux + Hyprland (0.57+ Lua) + Quickshell
 # Safe, interactive, symlink-based installer with GPU detection & backups.
 # ==============================================================================
 

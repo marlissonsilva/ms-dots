@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ==============================================================================
-# Unified Dark Theme Switcher (Hyprland + Quickshell + Mako + Alacritty)
+# ms-dots — Unified Dark Theme Switcher (Hyprland + Quickshell + Mako + Alacritty)
 # Usage: ./scripts/set-theme.sh <catppuccin-mocha|tokyo-night|nord>
 # ==============================================================================
 
