@@ -211,6 +211,15 @@ else
 fi
 
 CREATED_BACKUP=false
+# Gera GTK/Qt/Mako/Alacritty a partir do tema ativo (cria gtk-3.0, gtk-4.0 e qt6ct)
+ACTIVE_THEME="$(sed -nE 's/.*property string theme: "([^"]+)".*/\1/p' "$REPO_DIR/quickshell/config/Settings.qml" | head -n1)"
+ACTIVE_THEME="${ACTIVE_THEME:-catppuccin-mocha}"
+if $DRY_RUN; then
+    info "[dry-run] Geraria configs GTK/Qt/Mako/Alacritty com o tema: $ACTIVE_THEME"
+else
+    "$REPO_DIR/scripts/set-theme.sh" "$ACTIVE_THEME" >/dev/null
+    ok "Tema dark unificado gerado: $ACTIVE_THEME (GTK, Qt, Mako, Alacritty)"
+fi
 while IFS= read -r name; do
     name="${name%%#*}"
     name="$(echo "$name" | xargs)"
@@ -268,6 +277,11 @@ fi
 
 if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && command -v hyprctl >/dev/null 2>&1; then
     info "Sessão Hyprland detectada: recarregando..."
+    command -v gsettings >/dev/null 2>&1 && {
+        gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
+        gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3-dark' || true
+        gsettings set org.gnome.desktop.interface icon-theme 'Papirus-Dark' || true
+    }
     hyprctl reload >/dev/null 2>&1 && ok "Hyprland recarregado." || warn "hyprctl reload falhou."
     command -v makoctl >/dev/null 2>&1 && { makoctl reload >/dev/null 2>&1 || true; }
     pkill -x hyprpaper 2>/dev/null || true

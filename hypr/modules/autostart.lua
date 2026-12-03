@@ -6,6 +6,8 @@ hl.on("hyprland.start", function()
 
     -- Enforce dark mode across GTK3/GTK4/libadwaita apps (e.g., Nautilus)
     hl.exec_cmd("gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'")
+    hl.exec_cmd("gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3-dark'")
+    hl.exec_cmd("gsettings set org.gnome.desktop.interface icon-theme 'Papirus-Dark'")
 
     -- Polkit authentication agent (prefers hyprpolkitagent, falls back to KDE agent)
     hl.exec_cmd("sh -c 'if [ -f /usr/lib/hyprpolkitagent/hyprpolkitagent ]; then /usr/lib/hyprpolkitagent/hyprpolkitagent; elif [ -f /usr/lib/polkit-kde-authentication-agent-1 ]; then /usr/lib/polkit-kde-authentication-agent-1; fi'")

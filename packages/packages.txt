@@ -53,6 +53,7 @@ bluez-utils
 qt6ct
 nwg-look
 papirus-icon-theme
+adw-gtk-theme
 git
 base-devel
 

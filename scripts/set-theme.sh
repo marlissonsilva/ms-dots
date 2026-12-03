@@ -154,7 +154,65 @@ cyan    = "$C6"
 white   = "$B7"
 EOF
 
-# 5. Live reload where running (best-effort, non-fatal)
+# 5. GTK 3/4 (adw-gtk3-dark + cores do tema) e Qt6 (qt6ct: Fusion + paleta do tema)
+ICON_THEME="Papirus-Dark"
+mkdir -p "$REPO_DIR/gtk-3.0" "$REPO_DIR/gtk-4.0" "$REPO_DIR/qt6ct/colors"
+
+for v in 3 4; do
+    cat > "$REPO_DIR/gtk-$v.0/settings.ini" <<EOF
+[Settings]
+gtk-application-prefer-dark-theme=1
+gtk-theme-name=adw-gtk3-dark
+gtk-icon-theme-name=$ICON_THEME
+gtk-font-name=JetBrainsMono Nerd Font 10
+gtk-cursor-theme-size=24
+EOF
+    cat > "$REPO_DIR/gtk-$v.0/gtk.css" <<EOF
+/* Gerado por scripts/set-theme.sh — tema: $THEME */
+@define-color accent_color $C4;
+@define-color accent_bg_color $C4;
+@define-color accent_fg_color $BG;
+@define-color window_bg_color $BG;
+@define-color window_fg_color $FG;
+@define-color view_bg_color $BG;
+@define-color view_fg_color $FG;
+@define-color headerbar_bg_color $SURFACE;
+@define-color headerbar_fg_color $FG;
+@define-color headerbar_border_color $BORDER;
+@define-color card_bg_color $SURFACE;
+@define-color card_fg_color $FG;
+@define-color popover_bg_color $SURFACE;
+@define-color popover_fg_color $FG;
+@define-color dialog_bg_color $BG;
+@define-color dialog_fg_color $FG;
+@define-color sidebar_bg_color $BG;
+@define-color sidebar_fg_color $FG;
+@define-color destructive_bg_color $ERR;
+@define-color error_bg_color $ERR;
+EOF
+done
+
+cat > "$REPO_DIR/qt6ct/colors/ms-dots.conf" <<EOF
+[ColorScheme]
+active_colors=$FG, $SURFACE, $B0, $BORDER, $BG, $BORDER, $FG, $FG, $FG, $BG, $BG, #000000, $C4, $BG, $C4, $C5, $SURFACE, #ffffff, $SURFACE, $FG, $B0, $C4
+disabled_colors=$B0, $SURFACE, $B0, $BORDER, $BG, $BORDER, $B0, $B0, $B0, $BG, $BG, #000000, $BORDER, $B0, $C4, $C5, $SURFACE, #ffffff, $SURFACE, $B0, $B0, $BORDER
+inactive_colors=$FG, $SURFACE, $B0, $BORDER, $BG, $BORDER, $FG, $FG, $FG, $BG, $BG, #000000, $BORDER, $FG, $C4, $C5, $SURFACE, #ffffff, $SURFACE, $FG, $B0, $C4
+EOF
+
+cat > "$REPO_DIR/qt6ct/qt6ct.conf" <<EOF
+[Appearance]
+color_scheme_path=$REPO_DIR/qt6ct/colors/ms-dots.conf
+custom_palette=true
+icon_theme=$ICON_THEME
+standard_dialogs=default
+style=Fusion
+
+[Fonts]
+fixed="JetBrainsMono Nerd Font,10,-1,5,50,0,0,0,0,0"
+general="JetBrainsMono Nerd Font,10,-1,5,50,0,0,0,0,0"
+EOF
+
+# 6. Live reload where running (best-effort, non-fatal)
 if command -v qs >/dev/null 2>&1; then
     qs -p "$REPO_DIR/quickshell" ipc call shell setTheme "$THEME" >/dev/null 2>&1 || true
     qs ipc call shell setTheme "$THEME" >/dev/null 2>&1 || true
