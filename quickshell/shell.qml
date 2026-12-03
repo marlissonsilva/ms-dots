@@ -5,12 +5,20 @@ import "config"
 import "services"
 import "modules/bar" as BarModule
 import "modules/launcher" as LauncherModule
+import "modules/calendar" as CalendarModule
 
 ShellRoot {
     id: root
 
     // Top bar (multi-monitor aware, modular indicators)
-    BarModule.Bar {}
+    BarModule.Bar {
+        calendar: calendar
+    }
+
+    // Calendar popup (opened by clicking the clock in the bar)
+    CalendarModule.Calendar {
+        id: calendar
+    }
 
     // Application drawer (lazy-loaded overlay, .desktop integration)
     LauncherModule.Launcher {
@@ -57,6 +65,14 @@ ShellRoot {
                 launcherAppsCount: launcher.allEntries.length,
                 launcherOpened: launcher.opened
             })
+        }
+    }
+
+    IpcHandler {
+        target: "calendar"
+
+        function toggle(): void {
+            calendar.toggle()
         }
     }
 

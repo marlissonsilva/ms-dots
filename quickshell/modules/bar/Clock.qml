@@ -8,6 +8,7 @@ BarPill {
 
     property bool showDate: true
 
+    interactive: true
     baseColor: "transparent"
     paddingX: 10
 

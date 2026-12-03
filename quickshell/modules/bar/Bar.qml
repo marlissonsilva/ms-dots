@@ -6,6 +6,9 @@ import "../../config"
 Scope {
     id: root
 
+    // Calendar popup controller (provided by shell.qml)
+    property var calendar: null
+
     Variants {
         model: Quickshell.screens
 
@@ -67,6 +70,9 @@ Scope {
                     anchors.centerIn: parent
                     visible: Settings.showClock
                     showDate: !panel.compactWidth
+                    onClicked: function(mouse) {
+                        if (root.calendar) root.calendar.toggle()
+                    }
                 }
 
                 // Right section: Independent system indicators grouped cleanly
